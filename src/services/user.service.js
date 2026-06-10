@@ -3,10 +3,18 @@ import { hashPassword, comparePassword } from "../utils/password.js";
 import jwt from "jsonwebtoken";
 import AppError from "../utils/appError.js";
 
+const getJwtSecret = () => {
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+    throw new AppError("Server authentication is not configured", 500);
+  }
+
+  return process.env.JWT_SECRET;
+};
+
 // -----------------------------
 // Register user
 // -----------------------------
-export const registerUser = async ({ email, password, role = "user" }) => {
+export const registerUser = async ({ email, password }) => {
   const existingUser = await userRepository.findByEmail(email);
   if (existingUser) throw new AppError("Email already exists", 400);
 
@@ -15,7 +23,7 @@ export const registerUser = async ({ email, password, role = "user" }) => {
   return await userRepository.createUser({
     email,
     password: hashedPassword,
-    role,
+    role: "user",
   });
 };
 
@@ -43,7 +51,7 @@ export const loginUser = async ({ email, password }) => {
       email: user.email,
       role: user.role,
     },
-    process.env.JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: "1d" }
   );
 
@@ -90,10 +98,44 @@ export const updateUserProfile = async (id, data) => {
   const existingUser = await userRepository.findById(id);
   if (!existingUser) throw new AppError("User not found", 404);
 
+  const emailOwner = await userRepository.findByEmail(data.email);
+  if (emailOwner && String(emailOwner.id) !== String(id)) {
+    throw new AppError("Email already exists", 400);
+  }
+
   const updatedUser = await userRepository.updateUser(id, data);
   if (!updatedUser) throw new AppError("Failed to update user", 500);
 
   return updatedUser;
+};
+
+export const updateUserAsAdmin = async (id, data) => {
+  const existingUser = await userRepository.findById(id);
+  if (!existingUser) throw new AppError("User not found", 404);
+
+  const emailOwner = await userRepository.findByEmail(data.email);
+  if (emailOwner && String(emailOwner.id) !== String(id)) {
+    throw new AppError("Email already exists", 400);
+  }
+
+  const updatedUser = await userRepository.updateUser(id, data);
+  if (!updatedUser) throw new AppError("Failed to update user", 500);
+
+  return updatedUser;
+};
+
+export const updateUserPassword = async (id, { currentPassword, newPassword }) => {
+  const user = await userRepository.findByEmail((await userRepository.findById(id))?.email);
+  if (!user) throw new AppError("User not found", 404);
+
+  const isValid = await comparePassword(currentPassword, user.password);
+  if (!isValid) throw new AppError("Current password is incorrect", 400);
+
+  const hashedPassword = await hashPassword(newPassword);
+  const updated = await userRepository.updatePassword(id, hashedPassword);
+  if (!updated) throw new AppError("Failed to update password", 500);
+
+  return { message: "Password updated" };
 };
 
 // -----------------------------

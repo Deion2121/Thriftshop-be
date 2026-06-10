@@ -1,4 +1,5 @@
 import * as userService from "../services/user.service.js";
+import { adminUpdateUserSchema, updatePasswordSchema, updateProfileSchema } from "../validators/userValidator.js";
 
 export const getCurrentUser = async (req, res, next) => {
   try {
@@ -24,9 +25,18 @@ export const updateProfile = async (req, res, next) => {
       return res.status(401).json({ message: "Not authenticated" });
     }
 
+    const { error, value } = updateProfileSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true,
+    });
+
+    if (error) {
+      return res.status(400).json({ message: error.details[0].message });
+    }
+
     const updatedUser = await userService.updateUserProfile(
       req.user.id,
-      req.body
+      value
     );
 
     res.json(updatedUser);
@@ -50,6 +60,46 @@ export const getUsers = async (req, res, next) => {
     }));
 
     res.json(safeUsers);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateUserAsAdmin = async (req, res, next) => {
+  try {
+    const { error, value } = adminUpdateUserSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true,
+    });
+
+    if (error) {
+      return res.status(400).json({ message: error.details[0].message });
+    }
+
+    const updatedUser = await userService.updateUserAsAdmin(req.params.id, value);
+    res.json(updatedUser);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updatePassword = async (req, res, next) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+
+    const { error, value } = updatePasswordSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true,
+    });
+
+    if (error) {
+      return res.status(400).json({ message: error.details[0].message });
+    }
+
+    const result = await userService.updateUserPassword(req.user.id, value);
+    res.json(result);
   } catch (err) {
     next(err);
   }

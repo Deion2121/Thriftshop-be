@@ -28,13 +28,30 @@ export const createUser = async ({ email, password, role = 'user' }) => {
 };
 
 // Update user
-export const updateUser = async (id, { email }) => {
+export const updateUser = async (id, { email, role }) => {
+  if (role) {
+    const [result] = await db.query(
+      'UPDATE users SET email = ?, role = ? WHERE id = ?',
+      [email, role, id]
+    );
+    if (result.affectedRows === 0) return null;
+    return { id, email, role };
+  }
+
   const [result] = await db.query(
     'UPDATE users SET email = ? WHERE id = ?',
     [email, id]
   );
   if (result.affectedRows === 0) return null;
-  return { id, email };
+  return findById(id);
+};
+
+export const updatePassword = async (id, password) => {
+  const [result] = await db.query(
+    'UPDATE users SET password = ? WHERE id = ?',
+    [password, id]
+  );
+  return result.affectedRows > 0;
 };
 
 // Optional: get all users

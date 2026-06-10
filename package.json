@@ -22,7 +22,9 @@
     "helmet": "^8.1.0",
     "joi": "^18.0.2",
     "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.17.2"
+    "mysql2": "^3.17.2",
+    "nodemailer": "^8.0.10",
+    "stripe": "^22.2.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.11"
